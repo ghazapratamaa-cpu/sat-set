@@ -58,8 +58,8 @@ h1,h2,h3,.q{font-family:Quicksand,"Nunito Sans",system-ui,sans-serif;margin:0}
 .empty{text-align:center;color:var(--mu);padding:26px 10px}
 .note{background:linear-gradient(135deg,var(--tec),var(--pf));border-radius:22px;padding:16px;font-style:italic}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--cd);display:flex;justify-content:space-around;padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.07);z-index:5}
-nav button{flex:1;border:0;background:none;color:var(--mu);font:600 11px "Nunito Sans",sans-serif;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
-nav button span{font-size:21px}nav button.on{color:var(--pr)}
+nav button{flex:1;border:0;background:transparent;color:var(--mu);font:600 11px "Nunito Sans",sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;margin:0 3px;padding:7px 2px;border-radius:15px;transition:background .18s ease,box-shadow .18s ease,color .18s ease}
+nav button span{font-size:21px}nav button.on{color:var(--pr);background:var(--pf);box-shadow:0 3px 13px rgba(51,104,84,.22),inset 0 0 0 1px rgba(51,104,84,.08)}
 .fab{flex:none!important;width:58px;height:58px;border-radius:50%!important;background:var(--prc)!important;color:#0d2a20!important;font-size:30px!important;margin-top:-30px;box-shadow:0 6px 18px rgba(51,104,84,.35);justify-content:center}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:10;display:flex;align-items:flex-end;justify-content:center}
 .hide{display:none!important}
@@ -191,8 +191,7 @@ function vHome(){
   return '<div class="mu">'+new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'</div><div class="hello">Halo'+(S.nama?', '+esc(S.nama):'')+'!</div><div class="mu">Hari ini gimana kabar keuangan &amp; harimu?</div>'+
   '<div class="cd" style="margin-top:16px;background:linear-gradient(160deg,var(--cd),var(--pf))"><div class="mu" style="display:flex;justify-content:space-between">Saldo total semua akun<button class="lnk" data-a="hide">'+ic(U.hide?'eyeoff':'eye',20)+'</button></div><div class="big">'+money(s.all)+'</div><div class="two"><div class="mini">Masuk bulan ini<b class="in">+'+(U.hide?'•••':rp(s.i))+'</b></div><div class="mini">Keluar bulan ini<b class="out">-'+(U.hide?'•••':rp(s.o))+'</b></div></div></div>'+
   acctRow(0)+'<div class="cd"><h2 style="font-size:18px">Kategori Pengeluaran</h2><div class="mu" style="margin-bottom:12px">'+fm(U.mon)+'</div>'+dn+'</div>'+
-  '<div class="sec"><h2>Tugas Terdekat</h2><button class="lnk" data-a="go" data-id="tasks">Lihat semua →</button></div>'+(p.length?p.map(taskRow).join(''):'<div class="empty">Tidak ada tugas pending</div>')+
-  '<div class="note" style="margin-top:14px"><div class="mu" style="font-style:normal;font-weight:700">CATATAN HARI INI</div>“'+esc(S.motto||'Satu langkah kecil menabung hari ini untuk kenyamanan masa depan.')+'”</div>';
+  '<div class="sec"><h2>Tugas Terdekat</h2><button class="lnk" data-a="go" data-id="tasks">Lihat semua →</button></div>'+(p.length?p.map(taskRow).join(''):'<div class="empty">Tidak ada tugas pending</div>');
 }
 function vMoney(){
   var s=sums(U.ac),pc=s.i?Math.min(100,Math.round(s.o/s.i*100)):(s.o?100:0);
@@ -217,7 +216,7 @@ function vTasks(){
 function vSet(){
   return '<h2 style="font-size:22px;margin-bottom:12px">Kelola</h2><div class="cd" style="display:flex;gap:14px;align-items:center"><div class="av" style="width:64px;height:64px;font-size:30px" data-a="prof">'+avH(30)+'</div><div class="gr"><b class="q" style="font-size:18px">'+esc(S.nama||'Belum ada nama')+'</b><div class="mu">'+esc(S.motto||'Atur profilmu')+'</div></div><button class="lnk" data-a="prof">Ubah</button></div>'+
   acctList()+'<div class="cd"><h3>Data</h3><p class="mu">Cadangkan atau ekspor catatanmu.</p><button class="pill" data-a="exj" style="margin-bottom:8px">'+ic('download',18)+' Cadangkan semua (JSON)</button><button class="pill" data-a="exc" style="margin-bottom:8px">'+ic('download',18)+' Ekspor transaksi (CSV)</button><label class="pill" style="display:block;text-align:center;margin-bottom:8px">'+ic('upload',18)+' Pulihkan dari cadangan<input type="file" accept=".json" id="imp" class="hide"></label><button class="pill dng" data-a="wipe">Hapus semua data</button></div>'+
-  '<div class="cd"><h3>Pasang di iPhone</h3><p class="mu">Buka link ini di <b>Safari</b> → ketuk tombol Bagikan → <b>Tambah ke Layar Utama</b>. Aplikasi akan muncul seperti app biasa.</p></div><div class="cd"><h3>Penyimpanan</h3><p class="mu">'+(currentUser?(stat==='gagal'?'Gagal menyimpan ke cloud. Data lokal tetap aman.':'Tersimpan untuk akun '+esc(currentUser.email||'Sat Set')+'.'):'Belum login ke akun Sat Set.')+'</p><button class="pill" data-a="sync">Simpan ke akun sekarang</button></div>';
+  '';
 }
 function render(){
   var v={home:vHome,money:vMoney,tasks:vTasks,set:vSet}[U.tab]();
@@ -240,9 +239,9 @@ function open(){
   else if(D.k==='acct')h='<h2>'+(D.id?'Ubah':'Tambah')+' Akun</h2><label style="margin-top:0">Nama akun</label><input id="an" value="'+esc(D.nama)+'" placeholder="Contoh: BCA, GoPay, Tunai"><label>Ikon</label><div class="wrap">'+['wallet','bank','phone','card'].map(function(m){return '<button class="chip'+(D.ic===m?' on':'')+'" data-a="ai" data-id="'+m+'">'+ic(m,20)+'</button>'}).join('')+'</div><label>'+(D.id?'Saldo saat ini':'Saldo awal')+' (Rp)</label><input id="aw" type="number" inputmode="decimal" value="'+esc(D.awal)+'" placeholder="0">'+(D.id?'<div class="mu" style="margin-top:4px">Ubah kalau saldo di sini beda dengan saldo aslinya.</div>':'')+'<button class="pill main" data-a="asv">Simpan</button>'+(D.id?'<button class="pill dng" data-a="adel">Hapus akun</button>':'');
   else if(D.k==='tx')h='<h2>'+(D.id?'Ubah':'Tambah')+' Transaksi</h2><div class="seg"><button class="chip'+(D.jenis==='out'?' on':'')+'" data-a="jn" data-id="out">Keluar</button><button class="chip'+(D.jenis==='in'?' on':'')+'" data-a="jn" data-id="in">Masuk</button></div><label>Jumlah (Rp)</label><input id="jml" class="amt" type="number" inputmode="numeric" min="0" placeholder="0" value="'+esc(D.jml)+'"><label>Akun</label><div class="wrap">'+S.accts.map(function(a){return '<button class="chip'+(D.acct===a.id?' on':'')+'" data-a="ak" data-id="'+esc(a.id)+'">'+ic(a.ic,16)+' '+esc(a.nama)+'</button>'}).join('')+'<button class="chip" data-a="na2">'+ic('plus',16)+' Akun baru</button></div><label>Kategori</label><div class="wrap">'+Object.keys(CAT).map(function(k){return '<button class="chip'+(D.kat===k?' on':'')+'" data-a="kt" data-id="'+k+'">'+ic(CAT[k],16)+' '+k+'</button>'}).join('')+'</div><label>Tanggal</label><input id="tgl" type="date" value="'+esc(D.tgl)+'"><label>Catatan</label><input id="cat" value="'+esc(D.cat)+'" placeholder="Opsional"><button class="pill main" data-a="sv">Simpan</button>'+(D.id?'<button class="pill dng" data-a="del">Hapus</button>':'');
   else h='<h2>'+(D.id?'Detail':'Tambah')+' Tugas</h2><label style="margin-top:0">Judul</label><input id="jd" value="'+esc(D.judul)+'" placeholder="Contoh: Laporan praktikum"><label>Deadline</label><input id="dl" type="date" value="'+esc(D.dl)+'"><label>Status</label><div class="wrap">'+Object.keys(ST).map(function(k){return '<button class="chip'+(D.status===k?' on':'')+'" data-a="ss" data-id="'+k+'">'+ST[k]+'</button>'}).join('')+'</div><label>Catatan</label><textarea id="cat">'+esc(D.cat)+'</textarea><label>Lampiran</label>'+
-  D.files.map(function(f,i){return '<div class="fl"><a href="'+esc(f.url)+'" target="_blank" rel="noopener">'+ic('clip',14)+' '+esc(f.name)+'</a><button data-a="rf" data-id="'+i+'">'+ic('x',16)+'</button></div>'}).join('')+
+  D.files.map(function(f,i){return '<div class="fl"><a href="'+esc(f.url)+'" download="'+esc(f.name)+'" target="_blank" rel="noopener">'+ic('clip',14)+' '+esc(f.name)+'</a><button data-a="rf" data-id="'+i+'">'+ic('x',16)+'</button></div>'}).join('')+
   D.pend.map(function(f){return '<div class="fl"><span>'+ic('clock',14)+' '+esc(f.name)+'</span></div>'}).join('')+
-  (assets?'<label class="pill" style="display:block;text-align:center;margin-top:8px">'+ic('plus',18)+' Tambah file<input type="file" id="pf" multiple class="hide"></label>':'<div class="mu" style="margin-top:6px">Upload file belum tersedia di sini.</div>')+
+  '<label class="pill" style="display:block;text-align:center;margin-top:8px">'+ic('plus',18)+' Tambah dokumen / lampiran<input type="file" id="pf" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png" multiple class="hide"></label><div class="mu" style="margin-top:6px">PDF, Word, Excel, PowerPoint, TXT, atau gambar. Maksimal 2 MB per file dan 4 MB total per tugas.</div>'+
   '<button class="pill main" id="svb" data-a="sv">Simpan</button>'+(D.id?'<button class="pill dng" data-a="del">Hapus</button>':'');
   $('#sh').innerHTML=h;$('#ov').classList.remove('hide');
 }
@@ -311,16 +310,26 @@ async function save1(){
     U.mon=o.tgl.slice(0,7);
   }else{
     if(!(D.judul||'').trim()){toast('Isi judul tugasnya dulu ya.');return}
-    var b=$('#svb');b.disabled=true;b.textContent='Menyimpan…';var nf=[];
-    try{if(D.pend.length&&assets)nf=await up(D.pend)}catch(err){toast('Sebagian file gagal diunggah.')}
-    D.rm.forEach(function(f){try{assets&&assets.delete(f.id).catch(function(){})}catch(q){}});
+    var b=$('#svb');b.disabled=true;b.textContent='Menyimpan…';var nf=D.pend.slice();
     var t={id:D.id||gid(),judul:D.judul.trim(),dl:D.dl,status:D.status,cat:(D.cat||'').trim(),files:D.files.concat(nf)};
     if(D.id)S.tasks[S.tasks.findIndex(function(x){return x.id===D.id})]=t;else S.tasks.push(t);
   }
   save();close();render();
 }
 document.addEventListener('change',async function(e){
-  if(e.target.id==='pf'&&D){cap();for(var i=0;i<e.target.files.length;i++)D.pend.push(e.target.files[i]);open()}
+  if(e.target.id==='pf'&&D){
+    cap();var picked=Array.from(e.target.files||[]),maxBytes=2*1024*1024,maxTotal=4*1024*1024,allowed=/\.(pdf|docx?|xlsx?|pptx?|txt|jpe?g|png)$/i;
+    for(var i=0;i<picked.length;i++){
+      var f=picked[i];
+      if(!allowed.test(f.name)){toast('Format file tidak didukung: '+f.name);continue}
+      if(f.size>maxBytes){toast('Ukuran '+f.name+' melebihi 2 MB.');continue}
+      var used=D.files.reduce(function(n,x){return n+(x.size||0)},0)+D.pend.reduce(function(n,x){return n+(x.size||0)},0);
+      if(used+f.size>maxTotal){toast('Total lampiran tugas maksimal 4 MB.');continue}
+      try{var dataUrl=await new Promise(function(resolve,reject){var reader=new FileReader();reader.onload=function(){resolve(reader.result)};reader.onerror=function(){reject(reader.error)};reader.readAsDataURL(f)});D.pend.push({id:gid(),name:f.name,url:dataUrl,type:f.type||'application/octet-stream',size:f.size})}
+      catch(err){toast('File '+f.name+' gagal dibaca.')}
+    }
+    open();
+  }
   if(e.target.id==='avf'&&D&&e.target.files[0]){cap();resize(e.target.files[0],function(u){if(u)D.av={t:'img',v:u};else toast('Foto tidak bisa dibaca.');open()})}
   if(e.target.id==='imp'&&e.target.files[0]){
     try{var d=JSON.parse(await e.target.files[0].text());if(!d.tx||!d.tasks)throw 0;ask('Ganti data sekarang dengan cadangan ini?',function(){S={nama:d.nama||'',motto:d.motto||'',av:d.av||null,accts:d.accts||[],tx:d.tx,tasks:d.tasks};fix();save();close();render()})}catch(x){toast('File cadangan tidak valid.')}
