@@ -96,8 +96,8 @@ textarea{min-height:64px;resize:vertical}
 (function(){
 var S={nama:'',motto:'',av:null,ts:0,accts:[],tx:[],tasks:[]},ref=null,assets=null,dl=null,timer=null,D=null,stat='browser';
 // Isi dua nilai ini dari Supabase: Project URL dan Publishable Key. Jangan gunakan Secret/service_role key.
-var SUPABASE_URL='PASTE_PROJECT_URL_DI_SINI';
-var SUPABASE_PUBLISHABLE_KEY='PASTE_PUBLISHABLE_KEY_DI_SINI';
+var SUPABASE_URL='https://kullwohihjwqiljivuof.supabase.co';
+var SUPABASE_PUBLISHABLE_KEY='sb_publishable_V-gyp0KH7xumUsNz4hjlQQ_xvozC79P';
 var sb=null,currentUser=null,authMode='login',authReady=false,saving=false;
 function blankState(){return {nama:'',motto:'',av:null,ts:0,accts:[],tx:[],tasks:[]}}
 function hasLocalData(){return !!(S.nama||S.motto||S.accts.length||S.tx.length||S.tasks.length)}
@@ -345,16 +345,85 @@ function showConfig(message){
 }
 function showAuth(message){
   $('#app').classList.add('hide');$('#nav').classList.add('hide');$('#authGate').classList.remove('hide');
-  $('#authGate').innerHTML='<div class="auth-card"><div style="font-size:34px">🌿</div><h1>Sat Set</h1><p>Masuk untuk menyimpan data pribadimu dan mengaksesnya dari perangkat lain.</p>'+(message?'<p style="color:var(--er)">'+esc(message)+'</p>':'')+'<label>Email</label><input id="authEmail" type="email" autocomplete="email" placeholder="nama@email.com"><label>Password</label><input id="authPassword" type="password" autocomplete="'+(authMode==='login'?'current-password':'new-password')+'" placeholder="Minimal 6 karakter"><button class="pill main" id="authSubmit">'+(authMode==='login'?'Login':'Buat akun')+'</button><button class="auth-switch" id="authToggle">'+(authMode==='login'?'Belum punya akun? Daftar':'Sudah punya akun? Login')+'</button><div class="auth-note">Data setiap akun terpisah. Gunakan email dan password yang bisa kamu akses. Jika konfirmasi email diaktifkan di Supabase, cek inbox setelah daftar.</div></div>';
-  $('#authToggle').onclick=function(){authMode=authMode==='login'?'signup':'login';showAuth()};
+  var signup=authMode==='signup';
+  $('#authGate').innerHTML=`
+  <style>
+    #authGate{min-height:100vh;background:#f5fbf5;padding:0 20px 36px;display:flex;justify-content:center;align-items:flex-start;overflow:auto;color:#202923;font-family:'Nunito Sans',system-ui,sans-serif}
+    #authGate .auth-wrap{width:100%;max-width:520px;padding:18px 0 30px}
+    #authGate .auth-top{height:54px;display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+    #authGate .auth-back{border:0;background:transparent;color:#20362b;font-size:28px;width:42px;height:42px}
+    #authGate .auth-title{font-family:'Quicksand',sans-serif;font-weight:700;font-size:22px;margin:0}
+    #authGate .auth-avatar{width:42px;height:42px;border-radius:50%;background:#336854;color:white;display:grid;place-items:center;font-size:20px}
+    #authGate .auth-hero{border-radius:22px;background:linear-gradient(125deg,#f4f0e7 0%,#eef5ef 54%,#dff2e8 100%);padding:28px 28px 30px;min-height:190px;position:relative;overflow:hidden;margin-bottom:28px}
+    #authGate .auth-hero:after{content:"";position:absolute;width:170px;height:170px;border-radius:50%;background:rgba(172,231,204,.28);right:-65px;bottom:-90px}
+    #authGate .auth-kicker{display:inline-flex;align-items:center;gap:8px;border-radius:30px;background:#fff;padding:7px 15px;color:#336854;font-size:13px;font-weight:700;box-shadow:0 2px 8px #244b3610}
+    #authGate .auth-hero h2{font:700 29px/1.25 'Quicksand',sans-serif;max-width:310px;margin:22px 0 12px;letter-spacing:-.4px}
+    #authGate .auth-hero p{font-size:16px;line-height:1.65;color:#59665f;max-width:340px;margin:0}
+    #authGate .auth-hero-leaf{position:absolute;right:28px;top:35px;font-size:55px;opacity:.85}
+    #authGate .auth-form{background:#fff;border-radius:22px;padding:28px 28px 26px;box-shadow:0 8px 24px -4px rgba(46,52,48,.06),0 2px 6px -1px rgba(46,52,48,.02)}
+    #authGate .auth-field{margin-bottom:19px}
+    #authGate .auth-label{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:700;color:#3f4c44;margin-bottom:9px}
+    #authGate .auth-input-wrap{height:58px;border-radius:16px;background:#eff5ef;display:flex;align-items:center;padding:0 16px;gap:12px;transition:.2s;border:1px solid transparent}
+    #authGate .auth-input-wrap:focus-within{border-color:#7fb59e;box-shadow:0 0 0 3px rgba(127,181,158,.16)}
+    #authGate .auth-input-wrap .material{font-size:21px;color:#718078}
+    #authGate .auth-input{border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;color:#202923!important;width:100%;min-width:0;font:16px 'Nunito Sans',sans-serif;padding:0!important;margin:0!important}
+    #authGate .auth-input::placeholder{color:#929d96}
+    #authGate .auth-link{border:0;background:transparent;color:#336854;font-weight:700;font-size:14px;padding:0}
+    #authGate .auth-primary{width:100%;height:64px;border:0;border-radius:999px;background:#7fb59e;color:#164b37;font:700 19px 'Nunito Sans',sans-serif;box-shadow:0 10px 24px rgba(127,181,158,.22);margin-top:8px}
+    #authGate .auth-primary:disabled{opacity:.65}
+    #authGate .auth-note{font-size:13px;line-height:1.55;color:#78847d;text-align:center;margin:20px 0 0}
+    #authGate .auth-error{background:#fff0ed;color:#a33c30;padding:11px 13px;border-radius:12px;font-size:13px;margin:0 0 18px}
+    #authGate .auth-switch{display:block;text-align:center;color:#56645c;font-size:15px;line-height:1.7;margin:27px auto 0}
+    #authGate .auth-switch button{display:block;margin:0 auto;border:0;background:transparent;color:#336854;font-size:18px;font-weight:800}
+    #authGate .auth-divider{display:flex;align-items:center;gap:14px;color:#7d8981;font-size:13px;margin:24px 0 0}
+    #authGate .auth-divider:before,#authGate .auth-divider:after{content:"";height:1px;background:#dce5de;flex:1}
+    #authGate .auth-foot{font-size:13px;color:#78847d;text-align:center;margin:28px 8px 0;line-height:1.7}
+    @media(max-width:390px){#authGate{padding-left:15px;padding-right:15px}#authGate .auth-hero{padding:24px 22px;min-height:180px}#authGate .auth-hero h2{font-size:26px}#authGate .auth-form{padding:24px 20px}}
+  </style>
+  <div class="auth-wrap">
+    <div class="auth-top"><button class="auth-back" id="authBack" aria-label="Kembali">‹</button><h1 class="auth-title">${signup?'Daftar Baru':'Masuk Akun'}</h1><div class="auth-avatar">♙</div></div>
+    <section class="auth-hero">
+      <div class="auth-kicker">🌿 &nbsp; ${signup?'JURNAL HIDUP & DANA':'Ruang Tenangmu'}</div>
+      <div class="auth-hero-leaf">${signup?'🍃':'☕'}</div>
+      <h2>${signup?'Mulai Lembaran Baru':'Selamat Datang Kembali'}</h2>
+      <p>${signup?'Bangun kebiasaan finansial yang sehat dan hari-hari yang lebih teratur.':'Lanjutkan mencatat perjalanan keuangan dan rencanamu dengan tenang.'}</p>
+    </section>
+    <section class="auth-form">
+      ${message?'<div class="auth-error">'+esc(message)+'</div>':''}
+      ${signup?`<div class="auth-field"><label class="auth-label" for="authName">Nama Lengkap</label><div class="auth-input-wrap"><span class="material">♙</span><input class="auth-input" id="authName" type="text" autocomplete="name" placeholder="Nama kamu"></div></div>`:''}
+      <div class="auth-field"><label class="auth-label" for="authEmail">${signup?'Alamat Email Aktif':'Alamat Email'}</label><div class="auth-input-wrap"><span class="material">✉</span><input class="auth-input" id="authEmail" type="email" autocomplete="email" placeholder="nama@email.com"></div></div>
+      <div class="auth-field"><label class="auth-label" for="authPassword"><span>Kata Sandi</span>${!signup?'<button class="auth-link" id="authForgot" type="button">Lupa kata sandi?</button>':'<button class="auth-link" id="authShow" type="button">Lihat</button>'}</label><div class="auth-input-wrap"><span class="material">♙</span><input class="auth-input" id="authPassword" type="password" autocomplete="${signup?'new-password':'current-password'}" placeholder="Minimal 6 karakter"><button class="auth-link" id="authEye" type="button" aria-label="Tampilkan kata sandi">◉</button></div></div>
+      ${signup?'<div class="auth-field"><label class="auth-label" for="authConfirm">Konfirmasi Kata Sandi</label><div class="auth-input-wrap"><span class="material">✓</span><input class="auth-input" id="authConfirm" type="password" autocomplete="new-password" placeholder="Ulangi kata sandi"></div></div>':''}
+      <button class="auth-primary" id="authSubmit">${signup?'Buat Akun Pribadi':'Masuk ke Akun　→'}</button>
+      <p class="auth-note">● Koneksi terenkripsi &amp; data jurnal pribadi terlindungi</p>
+      ${signup?'<div class="auth-divider">atau</div><p class="auth-note">Gratis untuk penggunaan personal selamanya.</p>':''}
+    </section>
+    <div class="auth-switch">${signup?'Sudah memiliki akun?':'Belum punya akun Sat Set?'}<button id="authToggle">${signup?'Masuk di sini →':'Daftar sekarang'}</button></div>
+    <p class="auth-foot">🍃<br>Data keuangan dan jurnalmu tersimpan aman &amp; privat.</p>
+  </div>`;
+  $('#authToggle').onclick=function(){authMode=signup?'login':'signup';showAuth()};
+  $('#authBack').onclick=function(){if(signup){authMode='login';showAuth()}};
+  var eye=$('#authEye');eye.onclick=function(){var p=$('#authPassword');p.type=p.type==='password'?'text':'password'};
+  if($('#authShow'))$('#authShow').onclick=function(){var p=$('#authPassword');p.type=p.type==='password'?'text':'password'};
+  if($('#authForgot'))$('#authForgot').onclick=async function(){
+    var email=$('#authEmail').value.trim();
+    if(!email){showAuth('Masukkan alamat email terlebih dahulu untuk menerima tautan reset kata sandi.');return}
+    var b=$('#authForgot');b.disabled=true;b.textContent='Mengirim…';
+    var rr=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin});
+    if(rr.error){showAuth(rr.error.message);return}
+    showAuth('Tautan untuk mengatur ulang kata sandi sudah dikirim. Periksa email kamu.');
+  };
   $('#authSubmit').onclick=async function(){
     var email=$('#authEmail').value.trim(),password=$('#authPassword').value;
-    if(!email||!password){showAuth('Email dan password wajib diisi.');return}
-    if(password.length<6){showAuth('Password minimal 6 karakter.');return}
+    var name=signup?$('#authName').value.trim():'';
+    if(signup&&!name){showAuth('Nama lengkap wajib diisi.');return}
+    if(!email||!password){showAuth('Email dan kata sandi wajib diisi.');return}
+    if(password.length<6){showAuth('Kata sandi minimal 6 karakter.');return}
+    if(signup&&password!==$('#authConfirm').value){showAuth('Konfirmasi kata sandi belum sama.');return}
     var b=$('#authSubmit');b.disabled=true;b.textContent='Memproses…';
-    var res=authMode==='signup'?await sb.auth.signUp({email:email,password:password}):await sb.auth.signInWithPassword({email:email,password:password});
+    var res=signup?await sb.auth.signUp({email:email,password:password,options:{data:{full_name:name},emailRedirectTo:location.origin}}):await sb.auth.signInWithPassword({email:email,password:password});
     if(res.error){showAuth(res.error.message);return}
-    if(authMode==='signup'&&!res.data.session){showAuth('Pendaftaran berhasil. Cek email untuk konfirmasi, lalu login.');authMode='login';return}
+    if(signup&&!res.data.session){showAuth('Pendaftaran berhasil. Cek email untuk konfirmasi, lalu login.');authMode='login';return}
     if(res.data.session)await activateUser(res.data.user);
   };
 }
@@ -374,6 +443,7 @@ async function activateUser(user){
     else S=blankState();
     stat='local';
   }
+  if(!S.nama&&user.user_metadata&&user.user_metadata.full_name)S.nama=user.user_metadata.full_name;
   fix();try{localStorage.setItem(localKey,JSON.stringify(S))}catch(e){}
   $('#authGate').classList.add('hide');$('#app').classList.remove('hide');$('#nav').classList.remove('hide');
   if(!result.data&&hasLocalData()){dirty=true;await push()}
@@ -381,8 +451,7 @@ async function activateUser(user){
 }
 async function initCloud(){
   if(!window.supabase||!window.supabase.createClient){showAuth('Library Supabase belum termuat. Periksa koneksi internet.');return}
-  try{SUPABASE_URL=localStorage.getItem('satset-supabase-url')||SUPABASE_URL;SUPABASE_PUBLISHABLE_KEY=localStorage.getItem('satset-supabase-key')||SUPABASE_PUBLISHABLE_KEY}catch(e){}
-  if(SUPABASE_URL.indexOf('https://')!==0||SUPABASE_PUBLISHABLE_KEY.indexOf('PASTE_')===0){showConfig();return}
+  // Koneksi memakai satu project Supabase milik pengelola; pengguna tidak perlu mengatur konfigurasi.
   sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
   var auth=await sb.auth.getSession();
   if(auth.data&&auth.data.session){await activateUser(auth.data.session.user)}else showAuth();
