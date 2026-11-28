@@ -254,6 +254,31 @@ function dl2(name,data){
 }
 async function up(fs){var o=[];for(var i=0;i<fs.length;i++){var r=await assets.upload(fs[i]);o.push({id:r.id,url:r.url,name:fs[i].name})}return o}
 
+// Soft UI click sound: dibuat langsung oleh Web Audio API, tanpa file audio eksternal.
+var uiAudio=null;
+function playClickSound(){
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return;
+    if(!uiAudio)uiAudio=new AC();
+    if(uiAudio.state==='suspended')uiAudio.resume();
+    var t=uiAudio.currentTime;
+    var osc=uiAudio.createOscillator(),gain=uiAudio.createGain();
+    osc.type='sine';
+    osc.frequency.setValueAtTime(720,t);
+    osc.frequency.exponentialRampToValueAtTime(510,t+0.045);
+    gain.gain.setValueAtTime(0.0001,t);
+    gain.gain.exponentialRampToValueAtTime(0.075,t+0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001,t+0.055);
+    osc.connect(gain);gain.connect(uiAudio.destination);
+    osc.start(t);osc.stop(t+0.06);
+  }catch(err){}
+}
+document.addEventListener('click',function(e){
+  var target=e.target.closest('button,[data-a],.row,.chip,.ac,.lnk,label.pill');
+  if(target&&!target.disabled&&!target.closest('[aria-disabled="true"]'))playClickSound();
+},true);
+
 document.addEventListener('click',async function(e){
   var el=e.target.closest('[data-a]');
   if(e.target===$('#ov')){close();return}
