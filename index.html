@@ -81,16 +81,26 @@ textarea{min-height:64px;resize:vertical}
 .acc{gap:10px;padding:2px 2px 8px}.ac{flex:none;min-width:132px;text-align:left;border:0;border-radius:18px;padding:12px;background:var(--cd);color:var(--tx);box-shadow:var(--sh);font:inherit;cursor:pointer}.ac small{display:block;color:var(--mu);font-size:12px}.ac b{font:700 15px Quicksand,sans-serif;display:block;margin-top:2px}.ac svg{margin-bottom:4px;color:var(--pr)}.ac.on{background:var(--prc);color:#0d2a20}.ac.on small,.ac.on svg{color:#0d2a20}
 .ac.add{background:transparent;border:2px dashed var(--bd);box-shadow:none;color:var(--pr);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700}
 .stt{font-size:12px;color:var(--mu);text-align:center;margin-top:20px}
+
+#authGate{max-width:420px;margin:7vh auto;padding:22px 18px}.auth-card{background:var(--cd);border-radius:24px;padding:22px;box-shadow:var(--sh)}.auth-card h1{font:700 27px Quicksand,sans-serif;margin-bottom:6px}.auth-card p{color:var(--mu);font-size:13px}.auth-card .pill{margin-top:12px}.auth-switch{border:0;background:none;color:var(--pr);font:700 14px inherit;padding:12px;cursor:pointer;width:100%}.auth-note{font-size:12px;color:var(--mu);margin-top:12px}
 </style>
 </head>
 <body>
-<div id="app"></div>
+<div id="authGate" class="hide"></div>
+<div id="app" class="hide"></div>
 <nav id="nav"></nav>
 <div class="ov hide" id="ov"><div class="shx" id="sh"></div></div>
 <div id="ts" class="hide"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function(){
 var S={nama:'',motto:'',av:null,ts:0,accts:[],tx:[],tasks:[]},ref=null,assets=null,dl=null,timer=null,D=null,stat='browser';
+// Isi dua nilai ini dari Supabase: Project URL dan Publishable Key. Jangan gunakan Secret/service_role key.
+var SUPABASE_URL='PASTE_PROJECT_URL_DI_SINI';
+var SUPABASE_PUBLISHABLE_KEY='PASTE_PUBLISHABLE_KEY_DI_SINI';
+var sb=null,currentUser=null,authMode='login',authReady=false,saving=false;
+function blankState(){return {nama:'',motto:'',av:null,ts:0,accts:[],tx:[],tasks:[]}}
+function hasLocalData(){return !!(S.nama||S.motto||S.accts.length||S.tx.length||S.tasks.length)}
 var U={tab:'home',mon:new Date().toISOString().slice(0,7),f:'all',ac:'all',tf:'all',hide:false};
 var CAT={Makan:'utensils',Transport:'car',Tagihan:'zap',Belanja:'cart',Hiburan:'coffee',Gaji:'briefcase',Bonus:'gift',Lainnya:'star'};
 var COL=['#336854','#cca187','#466274','#7fb59e','#c6a0d8'];
@@ -138,15 +148,18 @@ function acctList(){
 }
 var dirty=false;
 function push(){
-  if(!ref||!dirty)return Promise.resolve();
-  dirty=false;
-  return ref.set(JSON.parse(JSON.stringify(S))).then(function(){stat='akun'}).catch(function(){dirty=true;stat='gagal';toast('Gagal menyimpan ke akun. Data masih aman di perangkat ini.')});
+  if(!sb||!currentUser||!dirty)return Promise.resolve();
+  dirty=false;saving=true;
+  var payload=JSON.parse(JSON.stringify(S));
+  return sb.from('sat_set_data').upsert({user_id:currentUser.id,data:payload,updated_at:new Date().toISOString()},{onConflict:'user_id'})
+    .then(function(res){saving=false;if(res.error)throw res.error;stat='cloud';})
+    .catch(function(err){saving=false;dirty=true;stat='gagal';console.error('Supabase save:',err);toast('Gagal menyimpan ke cloud. Data lokal tetap tersimpan.');});
 }
 function save(){
   S.ts=Date.now();
-  try{localStorage.setItem('catatan-v2',JSON.stringify(S))}catch(e){}
-  if(!ref)return;
-  dirty=true;clearTimeout(timer);timer=setTimeout(push,200);
+  try{localStorage.setItem(currentUser?'catatan-v2-'+currentUser.id:'catatan-v2',JSON.stringify(S))}catch(e){}
+  if(!currentUser||!sb)return;
+  dirty=true;clearTimeout(timer);timer=setTimeout(push,700);
 }
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'){clearTimeout(timer);push()}else if(dirty)push()});
 window.addEventListener('pagehide',function(){clearTimeout(timer);push()});
@@ -204,7 +217,7 @@ function vTasks(){
 function vSet(){
   return '<h2 style="font-size:22px;margin-bottom:12px">Kelola</h2><div class="cd" style="display:flex;gap:14px;align-items:center"><div class="av" style="width:64px;height:64px;font-size:30px" data-a="prof">'+avH(30)+'</div><div class="gr"><b class="q" style="font-size:18px">'+esc(S.nama||'Belum ada nama')+'</b><div class="mu">'+esc(S.motto||'Atur profilmu')+'</div></div><button class="lnk" data-a="prof">Ubah</button></div>'+
   acctList()+'<div class="cd"><h3>Data</h3><p class="mu">Cadangkan atau ekspor catatanmu.</p><button class="pill" data-a="exj" style="margin-bottom:8px">'+ic('download',18)+' Cadangkan semua (JSON)</button><button class="pill" data-a="exc" style="margin-bottom:8px">'+ic('download',18)+' Ekspor transaksi (CSV)</button><label class="pill" style="display:block;text-align:center;margin-bottom:8px">'+ic('upload',18)+' Pulihkan dari cadangan<input type="file" accept=".json" id="imp" class="hide"></label><button class="pill dng" data-a="wipe">Hapus semua data</button></div>'+
-  '<div class="cd"><h3>Pasang di iPhone</h3><p class="mu">Buka link ini di <b>Safari</b> → ketuk tombol Bagikan → <b>Tambah ke Layar Utama</b>. Aplikasi akan muncul seperti app biasa.</p></div><div class="cd"><h3>Penyimpanan</h3><p class="mu">'+(ref?(stat==='gagal'?'Gagal menyimpan ke akun. Data masih aman di perangkat ini.':'Tersimpan di akun Claude kamu.'):'Belum terhubung ke akun Claude, data hanya tersimpan di perangkat ini. Buka lewat link claude.ai dan pastikan sudah login.')+'</p><button class="pill" data-a="sync">Simpan ke akun sekarang</button></div>';
+  '<div class="cd"><h3>Pasang di iPhone</h3><p class="mu">Buka link ini di <b>Safari</b> → ketuk tombol Bagikan → <b>Tambah ke Layar Utama</b>. Aplikasi akan muncul seperti app biasa.</p></div><div class="cd"><h3>Penyimpanan</h3><p class="mu">'+(currentUser?(stat==='gagal'?'Gagal menyimpan ke cloud. Data lokal tetap aman.':'Tersimpan untuk akun '+esc(currentUser.email||'Sat Set')+'.'):'Belum login ke akun Sat Set.')+'</p><button class="pill" data-a="sync">Simpan ke akun sekarang</button></div>';
 }
 function render(){
   var v={home:vHome,money:vMoney,tasks:vTasks,set:vSet}[U.tab]();
@@ -235,8 +248,7 @@ function open(){
 }
 function close(){D=null;DR=null;$('#ov').classList.add('hide')}
 function dl2(name,data){
-  if(dl){dl.save({filename:name,data:data}).catch(function(){toast('Unduhan dibatalkan atau tidak tersedia.')})}
-  else toast('Unduhan belum tersedia di sini.');
+  var blob=new Blob([data],{type:name.endsWith('.json')?'application/json':'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},1000);
 }
 async function up(fs){var o=[];for(var i=0;i<fs.length;i++){var r=await assets.upload(fs[i]);o.push({id:r.id,url:r.url,name:fs[i].name})}return o}
 
@@ -274,7 +286,9 @@ document.addEventListener('click',async function(e){
   else if(a==='ai'){cap();D.ic=id;open()}
   else if(a==='asv'){cap();if(!(D.nama||'').trim()){toast('Isi nama akunnya dulu ya.');return}var cur=parseFloat(D.awal)||0,old=D.id&&S.accts.find(function(x){return x.id===D.id}),ao={id:D.id||gid(),nama:D.nama.trim(),ic:D.ic,awal:old?cur-(bal(D.id)-(+old.awal||0)):cur};if(D.id)S.accts[S.accts.findIndex(function(x){return x.id===D.id})]=ao;else S.accts.push(ao);save();if(DR){D=DR;DR=null;D.acct=ao.id;render();open();return}close();render()}
   else if(a==='adel'){if(S.tx.some(function(t){return t.acct===D.id})){toast('Masih ada transaksi di akun ini, tidak bisa dihapus.');return}if(S.accts.length<=1){toast('Minimal harus ada satu akun.');return}ask('Hapus akun ini?',function(){S.accts=S.accts.filter(function(x){return x.id!==D.id});if(U.ac===D.id)U.ac='all';save();close();render()})}
-  else if(a==='sync'){if(!ref){toast('Belum terhubung ke akun Claude.');return}dirty=true;push().then(function(){if(stat==='akun')toast('Tersimpan di akun.');render()})}
+  else if(a==='sync'){if(!currentUser){showAuth();return}dirty=true;push().then(function(){if(stat==='cloud')toast('Data berhasil disinkronkan.');render()})}
+  else if(a==='login'){showAuth()}
+  else if(a==='logout'){if(sb){await sb.auth.signOut()} }
   else if(a==='nm'){S.nama=$('#nm').value.trim();save();render()}
   else if(a==='exj'){dl2('sat-set-cadangan.json',JSON.stringify(S,null,1))}
   else if(a==='exc'){var rows=['tanggal,jenis,akun,kategori,jumlah,catatan'].concat(S.tx.map(function(t){return [t.tgl,t.jenis==='in'?'masuk':'keluar',aname(t.acct),t.kat||'',t.jml,'"'+String(t.cat||'').replace(/"/g,'""')+'"'].join(',')}));dl2('transaksi.csv',rows.join('\n'))}
@@ -314,25 +328,60 @@ document.addEventListener('change',async function(e){
 });
 
 try{var c=document.createElement('canvas');c.width=c.height=180;var x=c.getContext('2d');x.fillStyle='#7fb59e';x.fillRect(0,0,180,180);x.save();x.translate(42,42);x.scale(4,4);x.strokeStyle='#fff';x.lineWidth=2;x.lineCap='round';x.lineJoin='round';x.stroke(new Path2D('M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z'));x.stroke(new Path2D('M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12'));x.restore();$('#ico').href=c.toDataURL('image/png')}catch(e){}
-render();
-(async function(){
-  try{
-    if(!window.claude)return;
-    var db=await window.claude.use('db'),user=await window.claude.use('user');
-    assets=await window.claude.use('assets');dl=await window.claude.use('downloads');
-    if(db&&user){
-      var id=await user.id();
-      if(id){
-        ref=db.doc('data/users/'+id+'/state');
-        var snap=await ref.get();
-        if(snap.exists&&(snap.data().ts||0)>=(S.ts||0)){var d=snap.data()||{};S={nama:d.nama||'',motto:d.motto||'',av:d.av||null,ts:d.ts||0,accts:d.accts||[],tx:d.tx||[],tasks:d.tasks||[]};fix();try{localStorage.setItem('catatan-v2',JSON.stringify(S))}catch(e){}}
-        else if(S.tx.length||S.tasks.length||S.nama||S.accts.length){dirty=true;await push()}
-        stat='akun';
-      }
-    }
-  }catch(e){}
+
+function showConfig(message){
+  $('#app').classList.add('hide');$('#nav').classList.add('hide');$('#authGate').classList.remove('hide');
+  $('#authGate').innerHTML='<div class="auth-card"><div style="font-size:34px">🌿</div><h1>Hubungkan Sat Set</h1><p>Masukkan Project URL dan Publishable Key dari Supabase agar login dan sinkronisasi bisa digunakan.</p>'+(message?'<p style="color:var(--er)">'+esc(message)+'</p>':'')+'<label>Project URL</label><input id="cfgUrl" type="url" placeholder="https://xxxx.supabase.co"><label>Publishable Key</label><textarea id="cfgKey" rows="3" placeholder="sb_publishable_..."></textarea><button class="pill main" id="cfgSave">Hubungkan</button><div class="auth-note">Gunakan Publishable Key, bukan Secret Key atau service_role. Keduanya dapat ditemukan di Project Settings → API Keys.</div></div>';
+  $('#cfgSave').onclick=function(){var u=$('#cfgUrl').value.trim(),k=$('#cfgKey').value.trim();if(!u.startsWith('https://')||!k){showConfig('Project URL atau Publishable Key belum valid.');return}try{localStorage.setItem('satset-supabase-url',u);localStorage.setItem('satset-supabase-key',k)}catch(e){}SUPABASE_URL=u;SUPABASE_PUBLISHABLE_KEY=k;initCloud()};
+}
+function showAuth(message){
+  $('#app').classList.add('hide');$('#nav').classList.add('hide');$('#authGate').classList.remove('hide');
+  $('#authGate').innerHTML='<div class="auth-card"><div style="font-size:34px">🌿</div><h1>Sat Set</h1><p>Masuk untuk menyimpan data pribadimu dan mengaksesnya dari perangkat lain.</p>'+(message?'<p style="color:var(--er)">'+esc(message)+'</p>':'')+'<label>Email</label><input id="authEmail" type="email" autocomplete="email" placeholder="nama@email.com"><label>Password</label><input id="authPassword" type="password" autocomplete="'+(authMode==='login'?'current-password':'new-password')+'" placeholder="Minimal 6 karakter"><button class="pill main" id="authSubmit">'+(authMode==='login'?'Login':'Buat akun')+'</button><button class="auth-switch" id="authToggle">'+(authMode==='login'?'Belum punya akun? Daftar':'Sudah punya akun? Login')+'</button><div class="auth-note">Data setiap akun terpisah. Gunakan email dan password yang bisa kamu akses. Jika konfirmasi email diaktifkan di Supabase, cek inbox setelah daftar.</div></div>';
+  $('#authToggle').onclick=function(){authMode=authMode==='login'?'signup':'login';showAuth()};
+  $('#authSubmit').onclick=async function(){
+    var email=$('#authEmail').value.trim(),password=$('#authPassword').value;
+    if(!email||!password){showAuth('Email dan password wajib diisi.');return}
+    if(password.length<6){showAuth('Password minimal 6 karakter.');return}
+    var b=$('#authSubmit');b.disabled=true;b.textContent='Memproses…';
+    var res=authMode==='signup'?await sb.auth.signUp({email:email,password:password}):await sb.auth.signInWithPassword({email:email,password:password});
+    if(res.error){showAuth(res.error.message);return}
+    if(authMode==='signup'&&!res.data.session){showAuth('Pendaftaran berhasil. Cek email untuk konfirmasi, lalu login.');authMode='login';return}
+    if(res.data.session)await activateUser(res.data.user);
+  };
+}
+async function activateUser(user){
+  currentUser=user;
+  var localKey='catatan-v2-'+user.id,local=null;
+  try{local=JSON.parse(localStorage.getItem(localKey)||'null')}catch(e){}
+  var result=await sb.from('sat_set_data').select('data').eq('user_id',user.id).maybeSingle();
+  if(result.error){showAuth('Gagal mengambil data: '+result.error.message);return}
+  if(result.data&&result.data.data){S=Object.assign(blankState(),result.data.data);stat='cloud';}
+  else if(local&&local.tx){S=Object.assign(blankState(),local);stat='local';}
+  else{
+    // Data lama hanya ditawarkan untuk diimpor setelah pengguna mengonfirmasi.
+    var legacy=null;try{legacy=JSON.parse(localStorage.getItem('catatan-v2')||'null')}catch(e){}
+    var legacyHas=legacy&&(legacy.nama||legacy.accts&&legacy.accts.length||legacy.tx&&legacy.tx.length||legacy.tasks&&legacy.tasks.length);
+    if(legacyHas&&confirm('Ditemukan data Sat Set lama di perangkat ini. Impor data tersebut ke akun yang sedang login? Pilih Batal jika ini bukan akun pemilik data lama.'))S=Object.assign(blankState(),legacy);
+    else S=blankState();
+    stat='local';
+  }
+  fix();try{localStorage.setItem(localKey,JSON.stringify(S))}catch(e){}
+  $('#authGate').classList.add('hide');$('#app').classList.remove('hide');$('#nav').classList.remove('hide');
+  if(!result.data&&hasLocalData()){dirty=true;await push()}
   render();
-})();
+}
+async function initCloud(){
+  if(!window.supabase||!window.supabase.createClient){showAuth('Library Supabase belum termuat. Periksa koneksi internet.');return}
+  try{SUPABASE_URL=localStorage.getItem('satset-supabase-url')||SUPABASE_URL;SUPABASE_PUBLISHABLE_KEY=localStorage.getItem('satset-supabase-key')||SUPABASE_PUBLISHABLE_KEY}catch(e){}
+  if(SUPABASE_URL.indexOf('https://')!==0||SUPABASE_PUBLISHABLE_KEY.indexOf('PASTE_')===0){showConfig();return}
+  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+  var auth=await sb.auth.getSession();
+  if(auth.data&&auth.data.session){await activateUser(auth.data.session.user)}else showAuth();
+  sb.auth.onAuthStateChange(function(event,session){
+    if(event==='SIGNED_OUT'){currentUser=null;S=blankState();try{localStorage.removeItem('catatan-v2')}catch(e){};showAuth();}
+  });
+}
+render();initCloud().catch(function(err){console.error(err);showAuth('Tidak dapat menghubungkan ke Supabase. Periksa URL, key, dan koneksi.')});
 })();
 </script>
 </body>
