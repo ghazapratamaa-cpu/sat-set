@@ -145,7 +145,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
   (function(){
-    var S = { nama:'', motto:'', av:null, ts:0, accts:[], tx:[], tasks:[], budgetAlert:true, taskReminder:true };
+    var S = { nama:'', motto:'', av:null, ts:0, accts:[], tx:[], tasks:[], remindedTasks:[], budgetAlert:true, taskReminder:true };
     var SUPABASE_URL = 'https://kullwohihjwqiljivuof.supabase.co';
     var SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_V-gyp0KH7xumUsNz4hjlQQ_xvozC79P';
     var sb = null, currentUser = null, authMode = 'login', authMsg = '', authErr = true;
@@ -200,7 +200,7 @@
     };
 
     function blankState(){
-      return { nama:'', motto:'', av:null, ts:0, accts:[], tx:[], tasks:[], budgetAlert:true, taskReminder:true };
+      return { nama:'', motto:'', av:null, ts:0, accts:[], tx:[], tasks:[], remindedTasks:[], budgetAlert:true, taskReminder:true };
     }
     function hasLocalData(){
       return !!(S.nama||S.motto||S.accts.length||S.tx.length||S.tasks.length);
@@ -217,6 +217,7 @@
       if(!Array.isArray(S.accts)) S.accts = [];
       if(!Array.isArray(S.tx)) S.tx = [];
       if(!Array.isArray(S.tasks)) S.tasks = [];
+      if(!Array.isArray(S.remindedTasks)) S.remindedTasks = [];
       var dn = {a1:'Tunai',a2:'M-Banking',a3:'E-Wallet'};
       if(S.accts.length===3 && S.accts.every(function(a){return dn[a.id]===a.nama && !(+a.awal);}) && !S.tx.some(function(t){return dn[t.acct];})) S.accts = [];
       S.tx.forEach(function(t){
@@ -281,13 +282,40 @@
 
     document.addEventListener('visibilitychange', function(){
       if(document.visibilityState==='hidden'){ clearTimeout(timer); push(); }
-      else if(dirty){ push(); }
+      else { if(dirty) push(); checkTaskReminders(); }
     });
+    window.addEventListener('focus', checkTaskReminders);
     window.addEventListener('pagehide', function(){ clearTimeout(timer); push(); });
+    setInterval(checkTaskReminders, 60000);
 
     function daysLeft(t){
       if(!t.dl) return null;
       return Math.round((new Date(t.dl+'T00:00:00') - new Date(tod()+'T00:00:00'))/864e5);
+    }
+
+    function checkTaskReminders(){
+      if(!currentUser || S.taskReminder===false || !('Notification' in window) || Notification.permission!=='granted') return;
+      var changed = false;
+      S.tasks.forEach(function(t){
+        if(t.status==='selesai' || !t.dl) return;
+        var left = daysLeft(t);
+        // H-1; bila aplikasi baru dibuka pada hari tenggat, tetap kirim pengingat hari ini.
+        if(left!==1 && left!==0) return;
+        var key = String(t.id)+':'+String(t.dl);
+        if(S.remindedTasks.indexOf(key)!==-1) return;
+        try{
+          var when = left===1 ? 'Besok' : 'Hari ini';
+          var notice = new Notification('⏰ Pengingat tugas • '+when, {
+            body: 'Tenggat "'+t.judul+'" '+(left===1?'besok':'hari ini')+'. Yuk, cek lagi progresnya!',
+            tag: 'sat-set-task-'+String(t.id),
+            renotify: false
+          });
+          notice.onclick = function(){ window.focus(); notice.close(); };
+          S.remindedTasks.push(key);
+          changed = true;
+        }catch(err){ console.warn('Notifikasi tugas tidak dapat ditampilkan:', err); }
+      });
+      if(changed) save();
     }
 
     function taskBadge(t){
@@ -314,9 +342,11 @@
     function monTx(){ return S.tx.filter(function(t){return (t.tgl||'').slice(0,7)===U.mon;}); }
     function sums(ac){
       var a = monTx().filter(function(t){return mA(t,ac);});
-      var i=0, o=0;
-      a.forEach(function(t){ if(t.jenis==='in') i+=(+t.jml||0); else o+=(+t.jml||0); });
-      return { i:i, o:o, all:totalBal() };
+      var txIn=0, o=0;
+      a.forEach(function(t){ if(t.jenis==='in') txIn+=(+t.jml||0); else o+=(+t.jml||0); });
+      // Pemasukan merepresentasikan saldo yang tersedia, termasuk saldo awal akun.
+      var i = (!ac || ac==='all') ? totalBal() : (ac==='none' ? txIn : bal(ac));
+      return { i:i, o:o, all:totalBal(), txIn:txIn };
     }
 
     function avHTML(cls){
@@ -355,7 +385,7 @@
     // 1. BERANDA
     function vHome(){
       var s = sums();
-      var netMonth = s.i - s.o;
+      var netMonth = monTx().reduce(function(n,t){ return n + (t.jenis==='in' ? (+t.jml||0) : -(+t.jml||0)); }, 0);
       var bycat = {}, totOut = 0;
       monTx().filter(function(t){return t.jenis==='out';}).forEach(function(t){
         var k = t.kat || 'Lainnya';
@@ -480,8 +510,8 @@
         '<section class="grid grid-cols-2 gap-3.5">' +
           '<div class="bg-white rounded-[24px] p-4 shadow-card flex flex-col justify-between border border-[#f0f3f6]">' +
             '<div class="flex items-start justify-between">' +
-              '<div class="flex flex-col"><span class="text-[12px] font-medium text-gray-500 leading-tight">Pemasukan</span><span class="text-[11px] font-semibold text-primary-lime mt-0.5">'+esc(fm(U.mon))+'</span></div>' +
-              '<div class="w-9 h-9 rounded-2xl bg-[#f5fbf0] flex items-center justify-center text-primary">'+mi('arrow_downward','text-[19px]')+'</div>' +
+              '<div class="flex flex-col"><span class="text-[12px] font-medium text-gray-500 leading-tight">Pemasukan</span><span class="text-[11px] font-semibold text-primary-lime mt-0.5">Total saldo seluruh akun</span></div>' +
+              '<div class="w-9 h-9 rounded-2xl bg-[#f5fbf0] flex items-center justify-center text-primary">'+mi('arrow_upward','text-[19px]')+'</div>' +
             '</div>' +
             '<div class="mt-4 flex items-baseline justify-between">' +
               '<span class="text-[18px] font-extrabold text-primary tracking-tight">'+(U.hide?'+Rp •••':'+'+sh(s.i))+'</span>' +
@@ -495,7 +525,7 @@
             '</div>' +
             '<div class="mt-4">' +
               '<span class="text-[18px] font-extrabold text-on-surface tracking-tight">'+(U.hide?'Rp •••':rp(s.o))+'</span>' +
-              '<div class="flex items-center gap-1 mt-0.5"><span class="text-[11px] text-gray-400">Masuk:</span><span class="text-[11px] font-semibold text-primary">'+(U.hide?'•••':'+'+sh(s.i))+'</span></div>' +
+              '<span class="text-[11px] text-gray-400 block mt-0.5">Bulan ini</span>' +
             '</div>' +
           '</div>' +
         '</section>' +
@@ -633,7 +663,7 @@
             '</div>' +
             '<div class="flex items-center gap-2 mt-1 mb-5">' +
               '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-container/15 text-on-primary-container">' +
-                mi('payments','text-[13px] mr-1') + (U.hide?'Masuk: •••':'Masuk: '+rp(s.i)) +
+                mi('payments','text-[13px] mr-1') + (U.hide?'Saldo: •••':'Saldo: '+rp(s.i)) +
               '</span>' +
               (selAcctObj ? '<button type="button" data-a="ea" data-id="'+esc(selAcctObj.id)+'" class="text-[11px] font-bold text-primary underline">Ubah '+esc(selAcctObj.nama)+'</button>' : '') +
             '</div>' +
@@ -652,17 +682,17 @@
               '</div>' +
               '<div>' +
                 '<span class="text-[19px] font-extrabold tracking-tight text-primary leading-none">'+(U.hide?'+•••':'+'+sh(s.i))+'</span>' +
-                '<span class="text-[11px] font-medium text-on-surface-variant block mt-1">'+esc(fm(U.mon))+'</span>' +
+                '<span class="text-[11px] font-medium text-on-surface-variant block mt-1">Saldo akun saat ini</span>' +
               '</div>' +
             '</div>' +
             '<div class="bg-surface-card rounded-3xl p-4 shadow-soft border border-outline-soft/40 flex flex-col justify-between">' +
               '<div class="flex items-center gap-2 mb-3">' +
-                '<div class="w-8 h-8 rounded-xl bg-[#fee2e2] flex items-center justify-center text-[#ef4444]">'+mi('account_balance_wallet','text-[18px]')+'</div>' +
-                '<span class="text-[13px] font-semibold text-on-surface">Arus Kas</span>' +
+                '<div class="w-8 h-8 rounded-xl bg-[#fee2e2] flex items-center justify-center text-[#dc2626]">'+mi('arrow_downward','text-[18px]')+'</div>' +
+                '<span class="text-[13px] font-semibold text-on-surface">Pengeluaran</span>' +
               '</div>' +
               '<div>' +
-                '<span class="text-[19px] font-extrabold tracking-tight text-on-surface leading-none">'+(U.hide?'Rp •••':(s.i-s.o<0?'-':'')+sh(s.i-s.o))+'</span>' +
-                '<span class="text-[11px] font-medium text-primary block mt-1 font-semibold">'+(s.i ? Math.max(0,Math.round((s.i-s.o)/s.i*100))+'% Tersisa' : 'Bulan ini')+'</span>' +
+                '<span class="text-[19px] font-extrabold tracking-tight text-[#dc2626] leading-none">'+(U.hide?'Rp •••':sh(s.o))+'</span>' +
+                '<span class="text-[11px] font-medium text-[#dc2626] block mt-1 font-semibold">'+esc(fm(U.mon))+'</span>' +
               '</div>' +
             '</div>' +
           '</section>' +
@@ -783,6 +813,8 @@
     // 4. AKUN / KELOLA
     function vSet(){
       var doneCount = S.tasks.filter(function(t){return t.status==='selesai';}).length;
+      var notifPermission = ('Notification' in window) ? Notification.permission : 'unsupported';
+      var notifStatus = S.taskReminder===false ? 'Nonaktif' : (notifPermission==='granted' ? 'Aktif • pengingat H-1' : (notifPermission==='denied' ? 'Izin diblokir di browser' : (notifPermission==='unsupported' ? 'Browser tidak mendukung notifikasi' : 'Perlu izin notifikasi')));
       return '<header class="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 pt-safe bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]">' +
         '<div class="h-16 px-5 flex items-center justify-between">' +
           '<h1 class="text-[20px] font-bold text-on-surface tracking-tight truncate">Akun</h1>' +
@@ -860,7 +892,7 @@
             '<div class="w-full p-3 rounded-2xl flex items-center justify-between">' +
               '<div class="flex items-center gap-3 min-w-0">' +
                 '<div class="w-10 h-10 rounded-full bg-secondary-fixed-dim/30 text-on-secondary-fixed flex items-center justify-center flex-shrink-0">'+mi('notifications_active','text-[20px]')+'</div>' +
-                '<div class="min-w-0 pr-2"><p class="text-[14px] font-semibold text-on-surface">Pengingat Tugas</p><p class="text-[12px] text-on-surface-variant truncate">Status: '+(S.taskReminder!==false?'Aktif':'Nonaktif')+'</p></div>' +
+                '<div class="min-w-0 pr-2"><p class="text-[14px] font-semibold text-on-surface">Pengingat Tugas</p><p class="text-[12px] text-on-surface-variant">'+esc(notifStatus)+'</p><p class="text-[11px] text-gray-400 mt-0.5">Pengingat H-1 saat Sat Set terbuka</p>'+(S.taskReminder!==false && notifPermission==='default' ? '<button type="button" data-a="notif-perm" class="mt-1 text-[11px] font-bold text-primary underline">Izinkan notifikasi</button>' : '')+'</div>' +
               '</div>' +
               '<button type="button" data-a="toggle-rem" role="switch" aria-checked="'+(S.taskReminder!==false)+'" class="w-12 h-7 rounded-full '+(S.taskReminder!==false?'bg-primary-container':'bg-surface-dim')+' flex items-center p-0.5 transition-colors flex-shrink-0">' +
                 '<span class="w-6 h-6 rounded-full bg-white shadow-md transform '+(S.taskReminder!==false?'translate-x-5':'translate-x-0.5')+' transition-transform"></span>' +
@@ -1300,6 +1332,7 @@
           S.tasks.push(taskObj);
         }
         save(); closeSheet(); render();
+        checkTaskReminders();
         toast('Tugas tersimpan.');
       }
     }
@@ -1321,6 +1354,29 @@
         gain.gain.exponentialRampToValueAtTime(0.0001, t+0.055);
         osc.connect(gain); gain.connect(uiAudio.destination);
         osc.start(t); osc.stop(t+0.06);
+      }catch(e){}
+    }
+
+    function playSuccess(){
+      try{
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if(!AC) return;
+        if(!uiAudio) uiAudio = new AC();
+        if(uiAudio.state==='suspended') uiAudio.resume();
+        var start = uiAudio.currentTime;
+        // Nada pendek yang naik seperti jingle kecil saat tugas selesai.
+        [659.25, 783.99, 987.77, 1318.51].forEach(function(freq, idx){
+          var osc = uiAudio.createOscillator();
+          var gain = uiAudio.createGain();
+          var at = start + idx*0.085;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, at);
+          gain.gain.setValueAtTime(0.0001, at);
+          gain.gain.exponentialRampToValueAtTime(0.065, at+0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, at+0.19);
+          osc.connect(gain); gain.connect(uiAudio.destination);
+          osc.start(at); osc.stop(at+0.2);
+        });
       }catch(e){}
     }
 
@@ -1355,8 +1411,10 @@
         e.stopPropagation();
         var t = S.tasks.find(function(x){return x.id===id;});
         if(t){
-          t.status = t.status === 'selesai' ? 'belum' : 'selesai';
+          var completing = t.status !== 'selesai';
+          t.status = completing ? 'selesai' : 'belum';
           save(); render();
+          if(completing){ playSuccess(); toast('Yeay! Satu tugas berhasil diselesaikan 🎉'); }
         }
       }
       else if(a==='add'){
@@ -1442,7 +1500,31 @@
         });
       }
       else if(a==='toggle-budget'){ S.budgetAlert = !(S.budgetAlert!==false); save(); render(); }
-      else if(a==='toggle-rem'){ S.taskReminder = !(S.taskReminder!==false); save(); render(); }
+      else if(a==='toggle-rem'){
+        var enablingReminder = S.taskReminder===false;
+        S.taskReminder = enablingReminder;
+        if(enablingReminder && 'Notification' in window && Notification.permission==='default'){
+          try{ await Notification.requestPermission(); }catch(err){}
+        }
+        save(); render(); checkTaskReminders();
+        if(enablingReminder && (!('Notification' in window) || Notification.permission!=='granted')) toast('Izin notifikasi belum aktif. Periksa pengaturan situs di browser.');
+      }
+      else if(a==='notif-perm'){
+        if(!('Notification' in window)){ toast('Browser ini belum mendukung notifikasi.'); }
+        else if(!window.isSecureContext){ toast('Notifikasi memerlukan koneksi HTTPS.'); }
+        else {
+          var permission = Notification.permission;
+          if(permission==='default'){
+            try{ permission = await Notification.requestPermission(); }catch(err){ permission='denied'; }
+          }
+          if(permission==='granted'){
+            S.taskReminder = true; save(); checkTaskReminders(); toast('Notifikasi tugas berhasil diaktifkan!');
+          } else {
+            toast('Izin belum diberikan. Aktifkan notifikasi Sat Set melalui pengaturan situs browser.');
+          }
+          render();
+        }
+      }
       else if(a==='sync'){
         if(!currentUser){ showAuth(); return; }
         dirty = true;
@@ -1731,6 +1813,7 @@
         await push();
       }
       render();
+      checkTaskReminders();
     }
 
     try{
