@@ -643,9 +643,12 @@
 
       var txListHTML = groups.length ? groups.map(function(g){
         return '<div class="space-y-2.5">' +
-          '<div class="flex items-center justify-between px-1">' +
-            '<span class="text-[13px] font-bold text-on-surface tracking-tight">'+esc(fd(g.date))+'</span>' +
-            '<span class="text-[12px] font-medium text-on-surface-variant">'+g.items.length+' Transaksi</span>' +
+          '<div class="flex items-center justify-between gap-3 px-1">' +
+            '<span class="text-[13px] font-bold text-on-surface tracking-tight flex-shrink-0">'+esc(fd(g.date))+'</span>' +
+            '<div class="flex flex-col items-end gap-0.5 text-right">' +
+              '<span class="text-[10px] leading-tight font-bold text-primary">Masuk '+(U.hide?'Rp •••':rp(g.items.filter(function(x){return x.jenis==='in';}).reduce(function(n,x){return n+txAmount(x);},0)))+'</span>' +
+              '<span class="text-[10px] leading-tight font-bold text-[#dc2626]">Keluar '+(U.hide?'Rp •••':rp(g.items.filter(function(x){return x.jenis==='out';}).reduce(function(n,x){return n+txAmount(x);},0)))+'</span>' +
+            '</div>' +
           '</div>' +
           g.items.map(function(t){
             var meta = (t.jenis==='transfer-in'||t.jenis==='transfer-out') ? {ic:'swap_horiz',cls:'bg-sky-50 text-sky-600'} : (CAT[t.kat] || CAT['Lainnya']);
